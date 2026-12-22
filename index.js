@@ -12,7 +12,7 @@ const extensionName = "SillyTavern-Chub-Search";
 const extensionFolderPath = `scripts/extensions/${extensionName}/`;
 
 // Endpoint for API call
-const API_ENDPOINT_SEARCH = "https://api.chub.ai/api/characters/search";
+const API_ENDPOINT_SEARCH = "https://api.chub.ai/search";
 const API_ENDPOINT_DOWNLOAD = "https://api.chub.ai/api/characters/download";
 
 const defaultSettings = {
@@ -56,7 +56,7 @@ async function loadSettings() {
  * @returns {Promise<void>} - Resolves once the character has been processed or if an error occurs.
  */
 async function downloadCharacter(input) {
-    const url = input.trim();
+    const url = `https://www.chub.ai/characters/${input.trim()}`;
     console.debug('Custom content import started', url);
     let request = null;
     // try /api/content/importURL first and then /import_custom
@@ -74,7 +74,7 @@ async function downloadCharacter(input) {
     }
 
     if (!request.ok) {
-        toastr.info("Click to go to the character page", 'Custom content import failed', {onclick: () => window.open(`https://www.chub.ai/characters/${url}`, '_blank') });
+        toastr.info("Click to go to the character page", 'Custom content import failed', {onclick: () => window.open(url, '_blank') });
         console.error('Custom content import failed', request.status, request.statusText);
         return;
     }
@@ -173,21 +173,23 @@ async function fetchCharactersBySearch({ searchTerm, includeTags, excludeTags, n
     // Clear previous search results
     chubCharacters = [];
 
-    if (searchData.nodes.length === 0) {
+    let nodes = searchData.data?.nodes || searchData.nodes || [];
+
+    if (nodes.length === 0) {
         return chubCharacters;
     }
-    let charactersPromises = searchData.nodes.map(node => getCharacter(node.fullPath));
+    let charactersPromises = nodes.map(node => getCharacter(node.fullPath));
     let characterBlobs = await Promise.all(charactersPromises);
 
     characterBlobs.forEach((character, i) => {
         let imageUrl = URL.createObjectURL(character);
         chubCharacters.push({
             url: imageUrl,
-            description: searchData.nodes[i].tagline || "Description here...",
-            name: searchData.nodes[i].name,
-            fullPath: searchData.nodes[i].fullPath,
-            tags: searchData.nodes[i].topics,
-            author: searchData.nodes[i].fullPath.split('/')[0],
+            description: nodes[i].tagline || "Description here...",
+            name: nodes[i].name,
+            fullPath: nodes[i].fullPath,
+            tags: nodes[i].topics,
+            author: nodes[i].fullPath.split('/')[0],
         });
     });
 
